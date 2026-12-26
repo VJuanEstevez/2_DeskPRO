@@ -1,6 +1,6 @@
 /* DeskPRO service worker — App Shell + offline runtime caches. */
 
-const VERSION = "v1";
+const VERSION = "v2";
 const CACHE_PREFIX = "deskpro-";
 const CACHE_NAME = `${CACHE_PREFIX}${VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}${VERSION}-runtime`;
