@@ -1,0 +1,26 @@
+# DeskPRO
+
+> Dashboard de productividad en español, instalable como PWA y con funcionamiento offline. Reúne once aplicaciones en un panel configurable y guarda todos los datos en el navegador con localStorage.
+
+DeskPRO es una aplicación web estática construida con HTML5 semántico, CSS nativo y JavaScript vanilla (módulos ESM), empaquetada con Vite. No requiere cuenta ni servidor: la configuración y los datos de cada aplicación permanecen en el dispositivo.
+
+## Aplicaciones
+
+- [Panel de productividad](https://vjuanestevez.github.io/2_DeskPRO/#/): rejilla configurable de 2 × 2 a 4 × 4 con widgets en vivo de cada aplicación.
+- [Calendario](https://vjuanestevez.github.io/2_DeskPRO/#/calendar): vista mensual con eventos por día, hora opcional y navegación por teclado.
+- [Pomodoro](https://vjuanestevez.github.io/2_DeskPRO/#/pomodoro): temporizador de foco y descanso con alarma, contador de sesiones y tiempo restante en el título de la pestaña.
+- [Clima](https://vjuanestevez.github.io/2_DeskPRO/#/weather): tiempo actual y previsión de siete días mediante Open-Meteo, con geolocalización o ciudad por defecto.
+- [Tareas](https://vjuanestevez.github.io/2_DeskPRO/#/todo): lista de tareas con filtros y edición.
+- [Notebook](https://vjuanestevez.github.io/2_DeskPRO/#/notebook): bloc de notas con búsqueda y autoguardado.
+- [Reproductor](https://vjuanestevez.github.io/2_DeskPRO/#/player): cola de vídeos de YouTube; la API de YouTube solo se carga al pulsar reproducir.
+- [Favoritos](https://vjuanestevez.github.io/2_DeskPRO/#/favorites): enlaces guardados con favicon y accesos directos.
+- [Contraseñas](https://vjuanestevez.github.io/2_DeskPRO/#/password): generador con Web Crypto, longitud y conjuntos de caracteres configurables y estimación de entropía.
+- [Tipografía](https://vjuanestevez.github.io/2_DeskPRO/#/typography): laboratorio de parejas de fuentes, escalas, interlineado y exportación de variables CSS.
+- [Color](https://vjuanestevez.github.io/2_DeskPRO/#/color): armonías, escala de neutros y comprobación de contraste WCAG AA.
+- [Texto](https://vjuanestevez.github.io/2_DeskPRO/#/textgen): generador de textos por temáticas con copia al portapapeles.
+
+## Recursos técnicos
+
+- [Código fuente en GitHub](https://github.com/vjuanestevez/2_DeskPRO): repositorio del proyecto.
+- [Manifest de la PWA](https://vjuanestevez.github.io/2_DeskPRO/manifest.webmanifest): nombre, iconos y configuración de instalación.
+- [Service worker](https://vjuanestevez.github.io/2_DeskPRO/sw.js): caché del app shell y de recursos externos para uso offline.
