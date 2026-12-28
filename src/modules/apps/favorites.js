@@ -1,7 +1,7 @@
 import "../../css/apps/favorites.css";
 
 import { read, write, subscribe, announce } from "../store.js";
-import { icon, escapeHtml, uid, armAction, clearableInput, FALLBACK_LOGO } from "../ui.js";
+import { icon, escapeHtml, uid, armAction, clearableInput, siteMonogram } from "../ui.js";
 
 const STORAGE_KEY = "favorites";
 
@@ -67,12 +67,10 @@ function render() {
         <a class="favorite__link" href="${escapeHtml(favorite.url)}" target="_blank" rel="noopener noreferrer">
           <img
             class="favorite__logo"
-            src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(favorite.host)}&sz=64"
+            src="${siteMonogram(favorite.host)}"
             alt=""
             width="36"
             height="36"
-            loading="lazy"
-            data-fallback="${FALLBACK_LOGO}"
           />
           <span class="favorite__body">
             ${
@@ -132,7 +130,6 @@ export default {
       </section>`;
 
     const form = root.querySelector("#favorites-form");
-    const listNode = root.querySelector("#favorites-list");
 
     render();
 
@@ -163,18 +160,6 @@ export default {
       form.reset();
       announce("Favorito guardado");
     });
-
-    // Logos are decorative: a broken image silently falls back to a generic link mark.
-    listNode.addEventListener(
-      "error",
-      (event) => {
-        const image = event.target;
-        if (!(image instanceof HTMLImageElement) || image.dataset.fallbackUsed) return;
-        image.dataset.fallbackUsed = "true";
-        image.src = image.dataset.fallback;
-      },
-      true
-    );
 
     const unsubscribe = subscribe(STORAGE_KEY, render);
     return () => unsubscribe();

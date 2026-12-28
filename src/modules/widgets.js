@@ -11,7 +11,7 @@ import {
   clearableInput,
   showTooltip,
   hideTooltip,
-  FALLBACK_LOGO,
+  siteMonogram,
 } from "./ui.js";
 import {
   getPomodoroState,
@@ -832,10 +832,22 @@ export const WIDGETS = {
       frame.innerHTML = `<p class="widget-player__placeholder">${escapeHtml(text)}</p>`;
     };
 
-    const showIframe = (videoId) => {
+    // The facade keeps YouTube (scripts, iframe and cookies) out of the page
+    // until the person explicitly presses play.
+    const showFacade = (videoId, title) => {
+      currentVideoId = videoId;
+      const label = title || videoId;
+      frame.innerHTML = `
+        <button class="widget-player__facade" type="button" data-play aria-label="Reproducir ${escapeHtml(label)}">
+          ${icon("icon-play", { size: 32, className: "widget-player__facade-icon" })}
+          <span class="widget-player__facade-label">Reproducir</span>
+        </button>`;
+    };
+
+    const showIframe = (videoId, autoplay = false) => {
       frame.innerHTML = `<iframe
         class="widget-player__iframe"
-        src="https://www.youtube.com/embed/${encodeURIComponent(videoId)}?rel=0"
+        src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?rel=0${autoplay ? "&autoplay=1" : ""}"
         title="Vídeo de YouTube"
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
         allowfullscreen
@@ -866,30 +878,14 @@ export const WIDGETS = {
     };
 
     const ensurePlayer = (videoId) => {
-      if (destroyed) return;
-
-      if (ytPlayer && playerReady && typeof ytPlayer.cueVideoById === "function") {
-        if (videoId !== currentVideoId) {
-          currentVideoId = videoId;
-          lastState = -1;
-          syncToggle();
-          ytPlayer.cueVideoById(videoId);
-        }
-        return;
-      }
-
-      if (ytPlayer || loading) return; // Still initialising.
+      if (destroyed || loading || ytPlayer) return;
 
       if (fallbackMode) {
-        if (videoId !== currentVideoId) {
-          currentVideoId = videoId;
-          showIframe(videoId);
-        }
+        showIframe(videoId, true);
         return;
       }
 
       loading = true;
-      currentVideoId = videoId;
       const token = ++loadToken;
       frame.innerHTML = "<div data-player-target></div>";
 
@@ -903,8 +899,10 @@ export const WIDGETS = {
           ytPlayer = new YT.Player(target, {
             width: "100%",
             height: "100%",
+            host: "https://www.youtube-nocookie.com",
             videoId,
             playerVars: {
+              autoplay: 1,
               controls: 0,
               rel: 0,
               modestbranding: 1,
@@ -928,10 +926,19 @@ export const WIDGETS = {
           // The API is unreachable: keep a plain embed and let YouTube own it.
           loading = false;
           fallbackMode = true;
-          showIframe(videoId);
+          showIframe(videoId, true);
           toggle.disabled = true;
           toggle.setAttribute("aria-label", "Controles del reproductor embebido");
         });
+    };
+
+    const startPlayback = () => {
+      if (destroyed || !currentVideoId) return;
+      if (ytPlayer && playerReady) {
+        ytPlayer.playVideo();
+        return;
+      }
+      ensurePlayer(currentVideoId);
     };
 
     const paint = () => {
@@ -945,18 +952,51 @@ export const WIDGETS = {
         showPlaceholder("Sin vídeos en la cola");
         titleNode.textContent = "Añade un vídeo desde la app Reproductor";
         toggle.disabled = true;
+        syncToggle();
         return;
       }
 
-      titleNode.textContent = current.title || current.videoId;
-      toggle.disabled = fallbackMode;
-      ensurePlayer(current.videoId);
+      const title = current.title || current.videoId;
+      titleNode.textContent = title;
+      toggle.disabled = false;
+      syncToggle();
+
+      if (ytPlayer && playerReady && typeof ytPlayer.cueVideoById === "function") {
+        if (current.videoId !== currentVideoId) {
+          currentVideoId = current.videoId;
+          lastState = -1;
+          ytPlayer.cueVideoById(current.videoId);
+          syncToggle();
+        }
+        return;
+      }
+
+      if (loading || ytPlayer) return;
+
+      if (fallbackMode) {
+        if (current.videoId !== currentVideoId) {
+          currentVideoId = current.videoId;
+          showIframe(current.videoId, false);
+        }
+        return;
+      }
+
+      if (current.videoId === currentVideoId && frame.querySelector("[data-play]")) return;
+      showFacade(current.videoId, title);
     };
 
+    frame.addEventListener("click", (event) => {
+      if (event.target.closest("[data-play]")) startPlayback();
+    });
+
     toggle.addEventListener("click", () => {
-      if (!ytPlayer || !playerReady) return;
-      if (lastState === YT_PLAYING) ytPlayer.pauseVideo();
-      else ytPlayer.playVideo();
+      if (!currentVideoId) return;
+      if (ytPlayer && playerReady) {
+        if (lastState === YT_PLAYING) ytPlayer.pauseVideo();
+        else ytPlayer.playVideo();
+        return;
+      }
+      startPlayback();
     });
 
     const unsubscribe = subscribe("player", paint);
@@ -989,12 +1029,10 @@ export const WIDGETS = {
                 <span class="widget-favorite-card__top">
                   <img
                     class="widget-favorite-card__logo"
-                    src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(favorite.host)}&sz=64"
+                    src="${siteMonogram(favorite.host)}"
                     alt=""
                     width="32"
                     height="32"
-                    loading="lazy"
-                    data-fallback="${FALLBACK_LOGO}"
                   />
                   ${icon("icon-external", { size: 14, className: "widget-favorite-card__external" })}
                 </span>
@@ -1010,21 +1048,11 @@ export const WIDGETS = {
         </div>`;
     };
 
-    // Broken logos silently fall back to a generic link mark.
-    const onError = (event) => {
-      const image = event.target;
-      if (!(image instanceof HTMLImageElement) || image.dataset.fallbackUsed) return;
-      image.dataset.fallbackUsed = "true";
-      image.src = image.dataset.fallback;
-    };
-    node.addEventListener("error", onError, true);
-
     const unsubscribe = subscribe("favorites", paint);
     paint();
 
     return () => {
       unsubscribe();
-      node.removeEventListener("error", onError, true);
     };
   },
 

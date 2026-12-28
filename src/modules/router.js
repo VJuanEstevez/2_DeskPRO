@@ -1,52 +1,72 @@
 import { currentRoute } from "./nav.js";
-import dashboard from "./dashboard.js";
-import calendar from "./apps/calendar.js";
-import pomodoro from "./apps/pomodoro.js";
-import weather from "./apps/weather.js";
-import todo from "./apps/todo.js";
-import notebook from "./apps/notebook.js";
-import player from "./apps/player.js";
-import favorites from "./apps/favorites.js";
-import password from "./apps/password.js";
-import typography from "./apps/typography.js";
-import color from "./apps/color.js";
-import textgen from "./apps/textgen.js";
 
+/**
+ * Each view is loaded on demand so the initial bundle only ships the dashboard
+ * (or the route requested through the hash) instead of every application.
+ */
 const VIEWS = {
-  "": dashboard,
-  calendar,
-  pomodoro,
-  weather,
-  todo,
-  notebook,
-  player,
-  favorites,
-  password,
-  typography,
-  color,
-  textgen,
+  "": () => import("./dashboard.js"),
+  calendar: () => import("./apps/calendar.js"),
+  pomodoro: () => import("./apps/pomodoro.js"),
+  weather: () => import("./apps/weather.js"),
+  todo: () => import("./apps/todo.js"),
+  notebook: () => import("./apps/notebook.js"),
+  player: () => import("./apps/player.js"),
+  favorites: () => import("./apps/favorites.js"),
+  password: () => import("./apps/password.js"),
+  typography: () => import("./apps/typography.js"),
+  color: () => import("./apps/color.js"),
+  textgen: () => import("./apps/textgen.js"),
 };
 
 const HOME_TITLE = "Dashboard";
+const loadedViews = new Map();
 
 let activeCleanup = null;
 let firstRender = true;
+let renderToken = 0;
+
+/**
+ * Resolves the module for a route once and caches the resulting view object.
+ * Failed loads are evicted so a later navigation can retry them.
+ * @param {string} route
+ * @returns {Promise<{meta?: {title?: string}, render: (root: HTMLElement) => unknown}>}
+ */
+function loadView(route) {
+  if (!loadedViews.has(route)) {
+    const promise = VIEWS[route]().then((module) => module.default);
+    promise.catch(() => loadedViews.delete(route));
+    loadedViews.set(route, promise);
+  }
+  return loadedViews.get(route);
+}
 
 /**
  * Starts the hash router on the given root element.
  * @param {HTMLElement} root
  */
 export function startRouter(root) {
-  const render = () => {
+  const render = async () => {
     const route = currentRoute();
-    const view = VIEWS[route] || dashboard;
-    const app = view.meta || {};
+    const key = Object.hasOwn(VIEWS, route) ? route : "";
+    const token = ++renderToken;
 
     if (typeof activeCleanup === "function") activeCleanup();
     activeCleanup = null;
-
     root.innerHTML = "";
-    document.title = `${route && VIEWS[route] ? app.title || HOME_TITLE : HOME_TITLE} · DeskPRO`;
+
+    let view;
+    try {
+      view = await loadView(key);
+    } catch (error) {
+      console.error("DeskPRO view failed to load", error);
+      if (key === "" || token !== renderToken) return;
+      view = await loadView("").catch(() => null);
+    }
+    if (!view || token !== renderToken) return;
+
+    const app = view.meta || {};
+    document.title = `${key ? app.title || HOME_TITLE : HOME_TITLE} · DeskPRO`;
 
     const dispose = view.render(root);
     activeCleanup = typeof dispose === "function" ? dispose : null;

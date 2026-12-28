@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://vjuanestevez.github.io/2_DeskPRO/sitemap.xml

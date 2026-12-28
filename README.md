@@ -15,7 +15,7 @@ Dashboard de productividad desarrollado con JavaScript vanilla y Vite.
 - Calendario mensual con eventos por día, hora opcional y navegación por teclado.
 - Pomodoro con fases de foco y descanso, alarma sonora, contador de sesiones y tiempo restante en el título de la pestaña.
 - Clima con geolocalización o ciudad por defecto, resumen actual, previsión de siete días y consulta rápida de varias ciudades mediante Open-Meteo.
-- Lista de tareas con filtros, bloc de notas con búsqueda y autoguardado, y favoritos con favicons.
+- Lista de tareas con filtros, bloc de notas con búsqueda y autoguardado, y favoritos con monogramas locales generados a partir del dominio (sin servicios de terceros).
 - Reproductor de YouTube con cola, controles de reproducción y búsqueda de títulos mediante oEmbed.
 - Generador de contraseñas con Web Crypto, longitud configurable, conjuntos de caracteres, exclusión de caracteres ambiguos y estimación de entropía.
 - Laboratorio de tipografía con parejas de fuentes, tamaños, interlineado y exportación de variables CSS.
@@ -88,9 +88,9 @@ La verificación manual cubre el cambio de tema, la persistencia tras recargar, 
 
 ## Performance
 
-- Empaquetado con Vite y módulos ESM con carga bajo demanda.
+- Empaquetado con Vite y vistas cargadas bajo demanda mediante `import()` dinámico.
 - Service worker con precarga del app shell y cachés separadas para recursos locales y externos.
-- La API de YouTube se carga solo al abrir el reproductor.
+- La API y el iframe de YouTube solo se cargan al pulsar reproducir (póster ligero), usando el dominio `youtube-nocookie.com`.
 - El temporizador del Pomodoro se calcula con marcas de tiempo para no desincronizarse en pestañas en segundo plano.
 - Consultas de clima con caché en memoria y descarte de respuestas obsoletas.
 - Widgets que se destruyen y se vuelven a montar al cambiar la configuración, evitando listeners duplicados.

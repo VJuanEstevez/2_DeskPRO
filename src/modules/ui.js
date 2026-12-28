@@ -209,11 +209,35 @@ export function toIsoDate(date) {
   return `${year}-${month}-${day}`;
 }
 
+const MONOGRAM_COLORS = [
+  "#1d4ed8",
+  "#6d28d9",
+  "#be185d",
+  "#b91c1c",
+  "#b45309",
+  "#047857",
+  "#0e7490",
+  "#4338ca",
+];
+
 /**
- * Generic link mark used when a saved site has no logo available.
+ * Builds a self-contained SVG monogram for a saved site. It avoids third-party
+ * favicon services (and their cookies) and always resolves offline.
+ * @param {string} label
+ * @returns {string} data URI
  */
-export const FALLBACK_LOGO =
-  "data:image/svg+xml;utf8," +
-  encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#2b3646"/><path d="M13.5 18.5a4.5 4.5 0 0 0 6.83.53l2.5-2.5a4.5 4.5 0 0 0-6.36-6.36l-1.4 1.41" fill="none" stroke="#9db0c4" stroke-width="1.8" stroke-linecap="round"/><path d="M18.5 13.5a4.5 4.5 0 0 0-6.83-.53l-2.5 2.5a4.5 4.5 0 1 0 6.36 6.36l1.4-1.41" fill="none" stroke="#9db0c4" stroke-width="1.8" stroke-linecap="round"/></svg>`
-  );
+export function siteMonogram(label) {
+  const text = String(label || "")
+    .replace(/^www\./i, "")
+    .trim();
+  const initial = (text.match(/[\p{L}\p{N}]/u)?.[0] || "?").toUpperCase();
+
+  let hash = 0;
+  for (const character of text) {
+    hash = (hash * 31 + character.codePointAt(0)) >>> 0;
+  }
+  const color = MONOGRAM_COLORS[hash % MONOGRAM_COLORS.length];
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="${color}"/><text x="16" y="16" text-anchor="middle" dominant-baseline="central" fill="#ffffff" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="16" font-weight="700">${initial}</text></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}

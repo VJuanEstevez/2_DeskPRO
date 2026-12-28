@@ -18,6 +18,8 @@ let pollId = null;
 let lastState = -1;
 let lastToggleState = null;
 let fallbackMode = false;
+let loadingPlayer = false;
+let loadToken = 0;
 
 /**
  * @returns {{queue: Array<{id: string, videoId: string, title: string}>, currentId: string|null}}
@@ -139,6 +141,8 @@ function stopPolling() {
 function stopPlayback() {
   stopPolling();
   lastState = -1;
+  loadToken += 1;
+  loadingPlayer = false;
   const frame = document.getElementById("player-frame");
   if (frame) frame.innerHTML = placeholderMarkup();
   if (player && typeof player.destroy === "function") {
@@ -160,14 +164,35 @@ function placeholderMarkup() {
   </div>`;
 }
 
-function fallbackMarkup(videoId) {
+function fallbackMarkup(videoId, autoplay = false) {
   return `<iframe
     class="player__iframe"
-    src="https://www.youtube.com/embed/${encodeURIComponent(videoId)}?rel=0"
+    src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?rel=0${autoplay ? "&autoplay=1" : ""}"
     title="Reproductor de YouTube"
     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
     allowfullscreen
   ></iframe>`;
+}
+
+/**
+ * Renders a lightweight poster until the person presses play, so opening the
+ * app never downloads the YouTube API, its iframe or third-party cookies.
+ * @param {string} videoId
+ * @param {string} title
+ */
+function showFacade(videoId, title) {
+  const frame = document.getElementById("player-frame");
+  if (!frame) return;
+
+  frame.innerHTML = `<div class="player__placeholder">
+    <button class="player__facade-button" type="button" id="player-start">
+      ${icon("icon-play", { size: 32, className: "player__placeholder-icon" })}
+      <span class="player__placeholder-title">Reproducir</span>
+    </button>
+    <p class="player__placeholder-text">${escapeHtml(title || "Vídeo de YouTube")}</p>
+  </div>`;
+
+  frame.querySelector("#player-start").addEventListener("click", () => ensurePlayer(videoId));
 }
 
 /**
@@ -185,18 +210,22 @@ function ensurePlayer(videoId, options = {}) {
   }
 
   pendingVideoId = videoId;
-  if (player) return;
+  if (player || loadingPlayer) return;
 
   // Fallback embeds keep working when the player API is unreachable.
   if (fallbackMode) {
-    frame.innerHTML = fallbackMarkup(videoId);
+    frame.innerHTML = fallbackMarkup(videoId, options.autoplay !== false);
     return;
   }
 
+  loadingPlayer = true;
+  const token = ++loadToken;
   frame.innerHTML = `<div class="player__target" id="player-target"></div>`;
 
   loadYouTubeApi()
     .then((YT) => {
+      if (token !== loadToken) return;
+      loadingPlayer = false;
       if (player || fallbackMode) return;
       const target = document.getElementById("player-target");
       if (!target) return;
@@ -204,8 +233,10 @@ function ensurePlayer(videoId, options = {}) {
       player = new YT.Player("player-target", {
         width: "100%",
         height: "100%",
+        host: "https://www.youtube-nocookie.com",
         videoId: pendingVideoId,
         playerVars: {
+          autoplay: options.autoplay === false ? 0 : 1,
           controls: 0,
           rel: 0,
           modestbranding: 1,
@@ -220,10 +251,12 @@ function ensurePlayer(videoId, options = {}) {
       });
     })
     .catch(() => {
+      if (token !== loadToken) return;
+      loadingPlayer = false;
       const currentFrame = document.getElementById("player-frame");
       if (!currentFrame) return;
       fallbackMode = true;
-      currentFrame.innerHTML = fallbackMarkup(pendingVideoId);
+      currentFrame.innerHTML = fallbackMarkup(pendingVideoId, true);
       announce("Sin controles propios: se usa el reproductor embebido de YouTube");
     });
 }
@@ -435,9 +468,13 @@ export default {
     });
 
     root.querySelector("#player-toggle").addEventListener("click", () => {
-      if (!player || !playerReady) return;
-      if (lastState === PLAYING) player.pauseVideo();
-      else player.playVideo();
+      if (player && playerReady) {
+        if (lastState === PLAYING) player.pauseVideo();
+        else player.playVideo();
+        return;
+      }
+      const item = currentItem();
+      if (item) ensurePlayer(item.videoId);
     });
 
     progress.addEventListener("change", () => {
@@ -467,16 +504,18 @@ export default {
 
     const unsubscribe = subscribe(STORAGE_KEY, renderQueue);
 
-    // Resume the last session if there is something queued.
+    // Show the queued video poster; YouTube only loads after pressing play.
     const state = getState();
     if (state.currentId) {
       const item = currentItem();
-      if (item) ensurePlayer(item.videoId, { autoplay: false });
+      if (item) showFacade(item.videoId, item.title);
     }
 
     return () => {
       unsubscribe();
       stopPolling();
+      loadToken += 1;
+      loadingPlayer = false;
       if (player && typeof player.destroy === "function") {
         try {
           player.destroy();
